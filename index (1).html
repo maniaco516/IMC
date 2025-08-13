@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IMC – Infografía + Regresión Lineal + Predicción (Web)</title>
+  <style>
+    :root{
+      --bg:#0f172a; --card:#111827; --fg:#e5e7eb; --muted:#9ca3af; --accent:#22d3ee; --ok:#10b981; --warn:#f59e0b; --bad:#ef4444; --chip:#1f2937;
+    }
+    *{box-sizing:border-box}
+    body{margin:0; font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial; background:radial-gradient(1200px 800px at 80% -10%, rgba(34,211,238,.15), transparent 60%),radial-gradient(900px 600px at -10% 110%, rgba(16,185,129,.12), transparent 60%), var(--bg); color:var(--fg); min-height:100dvh}
+    .wrap{max-width:1100px; margin:0 auto; padding:28px; display:grid; gap:24px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02)); border:1px solid rgba(255,255,255,.08); border-radius:20px; padding:22px; box-shadow:0 10px 40px rgba(0,0,0,.35); backdrop-filter:blur(6px)}
+    h1{font-size:clamp(22px,3.5vw,34px); margin:0 0 6px}
+    h2{font-size:clamp(18px,2.6vw,22px); margin:0 0 10px}
+    p.lead{color:var(--muted); margin:0 0 10px}
+    .grid{display:grid; gap:12px}
+    @media(min-width:900px){.grid-3{grid-template-columns:1fr 1fr 1fr}.grid-2{grid-template-columns:1fr 1fr}}
+    label{display:block; font-size:13px; color:var(--muted); margin:0 0 6px}
+    input, select{width:100%; padding:12px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.12); background:#0b1220; color:var(--fg); outline:none; font-size:16px}
+    input:focus, select:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+    .row{display:grid; grid-template-columns:1fr auto; gap:10px}
+    .btn{appearance:none; border:none; cursor:pointer; padding:12px 16px; border-radius:12px; font-weight:700; color:#0b1220; background:var(--accent); transition:transform .05s}
+    .btn.secondary{background:#334155; color:#e5e7eb}
+    .btn:active{transform:translateY(1px)}
+    .result{display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+    .value{font-size:clamp(26px,4.5vw,38px); font-weight:800}
+    .chip{background:var(--chip); border:1px solid rgba(255,255,255,.08); padding:8px 12px; border-radius:999px; font-weight:700}
+    .muted{color:var(--muted)}
+    table{width:100%; border-collapse:collapse; margin-top:10px}
+    th,td{padding:10px 12px; border-bottom:1px solid rgba(255,255,255,.08); text-align:left; font-size:14px}
+    th{color:var(--muted)}
+    .note{font-size:12px; color:var(--muted)}
+    .bar{height:10px; border-radius:999px; background:#0b1220; border:1px solid rgba(255,255,255,.08); overflow:hidden}
+    .bar>div{height:100%; width:0%; background:linear-gradient(90deg, #60a5fa, #22d3ee, #34d399, #f59e0b, #ef4444); transition:width .3s ease}
+    .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; background:#0b1220; border:1px solid rgba(255,255,255,.08); padding:2px 8px; border-radius:8px}
+    .cols{display:grid; gap:14px}
+    @media(min-width:1000px){.cols{grid-template-columns:1.2fr .8fr}}
+    .flex{display:flex; gap:10px; flex-wrap:wrap; align-items:center}
+    .tag{font-size:12px; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.12)}
+    #plot{width:100%; height:480px}
+  </style>
+  <!-- Plotly para gráfico 3D -->
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+</head>
+<body>
+  <main class="wrap">
+    <!-- INFOGRAFÍA / CALCULADORA TRADICIONAL -->
+    <section class="card">
+      <h1>IMC – Calculadora + Infografía</h1>
+      <p class="lead">Paradigma tradicional (leer → procesar → escribir). Ingresa tus datos y obtén tu IMC y categoría. Abajo verás el paradigma inteligente con <span class="kbd">Regresión Lineal</span> y <span class="kbd">Predicción</span>.</p>
+
+      <div class="grid grid-3">
+        <div>
+          <label for="peso">Peso</label>
+          <div class="row">
+            <input id="peso" type="number" min="0" step="0.1" placeholder="Ej.: 72" inputmode="decimal" />
+            <select id="unidad-peso" aria-label="Unidad de peso">
+              <option value="kg">kg</option>
+              <option value="lb">lb</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="altura">Altura</label>
+          <div class="row">
+            <input id="altura" type="number" min="0" step="0.001" placeholder="Ej.: 1.75 o 175" inputmode="decimal" />
+            <select id="unidad-altura" aria-label="Unidad de altura">
+              <option value="m">m</option>
+              <option value="cm">cm</option>
+              <option value="in">in</option>
+            </select>
+          </div>
+        </div>
+        <div class="flex">
+          <button class="btn" id="btn-calcular" type="button">Calcular IMC</button>
+          <button class="btn secondary" id="btn-limpiar" type="button">Limpiar</button>
+        </div>
+      </div>
+
+      <div class="result" style="margin-top:8px" aria-live="polite">
+        <div class="value" id="imc-valor">--</div>
+        <span class="chip" id="imc-cat">Esperando datos…</span>
+        <span class="muted" id="imc-msg"></span>
+      </div>
+      <div class="bar" style="margin-top:8px"><div id="imc-bar"></div></div>
+
+      <h2 style="margin-top:16px">Tabla de referencia (OMS)</h2>
+      <table>
+        <thead><tr><th>IMC min</th><th>IMC max</th><th>Categoría</th></tr></thead>
+        <tbody id="tabla-body"></tbody>
+      </table>
+      <p class="note">* Herramienta orientativa; consulta a un profesional de la salud para evaluación clínica.</p>
+    </section>
+
+    <!-- PARADIGMA INTELIGENTE: DATOS → MODELO → PREDICCIÓN -->
+    <section class="card">
+      <h2>Aprendizaje Supervisado con Regresión Lineal (X,Y,Z)</h2>
+      <p class="lead">Genera <strong>datos sintéticos</strong> (peso, altura), calcula IMC como etiqueta (Z), entrena un <strong>modelo de regresión lineal</strong> para aproximar <span class="kbd">IMC = a·Peso + b·Altura + c</span> y realiza <strong>predicciones</strong>. Visualizamos en 3D (X=Peso, Y=Altura, Z=IMC).</p>
+
+      <div class="cols">
+        <div>
+          <div class="grid grid-3">
+            <div>
+              <label for="n"># Datos sintéticos</label>
+              <input id="n" type="number" min="20" max="2000" step="10" value="200" />
+            </div>
+            <div>
+              <label>Rango de peso (kg)</label>
+              <div class="row">
+                <input id="pmin" type="number" value="40" step="1" />
+                <input id="pmax" type="number" value="110" step="1" />
+              </div>
+            </div>
+            <div>
+              <label>Rango de altura (m)</label>
+              <div class="row">
+                <input id="hmin" type="number" value="1.45" step="0.01" />
+                <input id="hmax" type="number" value="2.00" step="0.01" />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex" style="margin-top:10px">
+            <button class="btn" id="btn-gen">1) Generar datos</button>
+            <button class="btn" id="btn-train">2) Entrenar modelo</button>
+            <button class="btn" id="btn-predict">3) Predecir con modelo</button>
+          </div>
+
+          <div style="margin-top:12px" class="grid grid-2">
+            <div class="card" style="padding:12px; border-radius:14px">
+              <strong>Coeficientes (θ)</strong>
+              <div class="grid">
+                <div>Peso (a): <span id="coef-peso" class="tag">—</span></div>
+                <div>Altura (b): <span id="coef-altura" class="tag">—</span></div>
+                <div>Sesgo (c): <span id="coef-bias" class="tag">—</span></div>
+              </div>
+            </div>
+            <div class="card" style="padding:12px; border-radius:14px">
+              <strong>Métrica</strong>
+              <div class="grid">
+                <div>R² (train): <span id="r2" class="tag">—</span></div>
+                <div>MAE (train): <span id="mae" class="tag">—</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-3" style="margin-top:12px">
+            <div>
+              <label>Peso para predicción (kg)</label>
+              <input id="pw" type="number" placeholder="Ej.: 70" />
+            </div>
+            <div>
+              <label>Altura para predicción (m)</label>
+              <input id="ph" type="number" placeholder="Ej.: 1.75" step="0.001" />
+            </div>
+            <div class="flex" style="align-items:end">
+              <span class="chip">IMC predicho: <span id="pred" class="value" style="font-size:22px">—</span></span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div id="plot" class="card" style="height:480px"></div>
+        </div>
+      </div>
+
+      <p class="note">Guía: 1) Genera datos → 2) Entrena modelo → 3) Ingresa peso/altura y presiona "Predecir". El gráfico muestra puntos (datos) y un plano (modelo).</p>
+    </section>
+  </main>
+
+  <script>
+    // =========================
+    // PARTE 1: CALCULADORA IMC
+    // =========================
+    const rangos = [
+      { min: 0,    max: 18.4, categoria: "Bajo peso" },
+      { min: 18.5, max: 24.9, categoria: "Normal" },
+      { min: 25.0, max: 29.9, categoria: "Sobrepeso" },
+      { min: 30.0, max: 34.9, categoria: "Obesidad grado 1" },
+      { min: 35.0, max: 39.9, categoria: "Obesidad grado 2" },
+      { min: 40.0, max: Infinity, categoria: "Obesidad grado 3" },
+    ];
+
+    const tbody = document.getElementById('tabla-body');
+    rangos.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${r.min.toFixed(1)}</td><td>${r.max === Infinity ? '+' : r.max.toFixed(1)}</td><td>${r.categoria}</td>`;
+      tbody.appendChild(tr);
+    });
+
+    const pesoEl = document.getElementById('peso');
+    const alturaEl = document.getElementById('altura');
+    const upeso = document.getElementById('unidad-peso');
+    const ualtura = document.getElementById('unidad-altura');
+    const btnIMC = document.getElementById('btn-calcular');
+    const limpiar = document.getElementById('btn-limpiar');
+    const imcValor = document.getElementById('imc-valor');
+    const imcCat = document.getElementById('imc-cat');
+    const imcMsg = document.getElementById('imc-msg');
+    const bar = document.getElementById('imc-bar');
+
+    const toKg = (v,u) => !v||v<=0 ? NaN : (u==='lb'? v*0.45359237 : v);
+    const toM  = (v,u) => !v||v<=0 ? NaN : (u==='cm'? v/100 : (u==='in'? v*0.0254 : v));
+
+    function clasificarIMC(imc){
+      for(const r of rangos){ if(imc>=r.min && imc<=r.max) return r.categoria; }
+      return '—';
+    }
+    function posBar(imc){ const max=45; const v=Math.max(0, Math.min(imc, max)); return (v/max)*100; }
+    function recomendacion(imc){
+      if(isNaN(imc)) return '';
+      if(imc < 18.5) return 'Por debajo del rango saludable.';
+      if(imc <= 24.9) return 'Dentro del rango saludable.';
+      if(imc < 30) return 'Sobrepeso. Ajusta dieta y actividad física.';
+      return 'Obesidad. Considera evaluación profesional.';
+    }
+
+    function calcularIMC(){
+      const p = toKg(parseFloat(pesoEl.value), upeso.value);
+      const h = toM(parseFloat(alturaEl.value), ualtura.value);
+      if(!isFinite(p)||!isFinite(h)||h<=0){ imcValor.textContent='--'; imcCat.textContent='Datos inválidos'; imcMsg.textContent=''; bar.style.width='0%'; return; }
+      const imc = p/(h*h);
+      imcValor.textContent = imc.toFixed(2);
+      imcCat.textContent = clasificarIMC(imc);
+      imcMsg.textContent = recomendacion(imc);
+      bar.style.width = posBar(imc)+'%';
+    }
+    btnIMC.addEventListener('click', calcularIMC);
+    [pesoEl,alturaEl,upeso,ualtura].forEach(el=> el.addEventListener('input', calcularIMC));
+    limpiar.addEventListener('click', ()=>{ pesoEl.value=''; alturaEl.value=''; upeso.value='kg'; ualtura.value='m'; imcValor.textContent='--'; imcCat.textContent='Esperando datos…'; imcMsg.textContent=''; bar.style.width='0%'; });
+
+    // ============================================
+    // PARTE 2: REGRESIÓN LINEAL MÚLTIPLE (X,Y→Z)
+    // ============================================
+    // Generación de datos sintéticos, entrenamiento por ecuación normal y predicción.
+    const nEl = document.getElementById('n');
+    const pminEl = document.getElementById('pmin');
+    const pmaxEl = document.getElementById('pmax');
+    const hminEl = document.getElementById('hmin');
+    const hmaxEl = document.getElementById('hmax');
+
+    const btnGen = document.getElementById('btn-gen');
+    const btnTrain = document.getElementById('btn-train');
+    const btnPredict = document.getElementById('btn-predict');
+
+    const coefPeso = document.getElementById('coef-peso');
+    const coefAltura = document.getElementById('coef-altura');
+    const coefBias = document.getElementById('coef-bias');
+    const r2El = document.getElementById('r2');
+    const maeEl = document.getElementById('mae');
+    const predEl = document.getElementById('pred');
+
+    const pwEl = document.getElementById('pw');
+    const phEl = document.getElementById('ph');
+
+    let DATA = {X:[], Y:[], Z:[]}; // X=Peso, Y=Altura, Z=IMC
+    let THETA = null; // [a, b, c]
+
+    // Utilidades
+    const rand = (min,max)=> Math.random()*(max-min)+min;
+    function generarDatos(){
+      const n = parseInt(nEl.value)||200;
+      const pmin = parseFloat(pminEl.value), pmax=parseFloat(pmaxEl.value);
+      const hmin = parseFloat(hminEl.value), hmax=parseFloat(hmaxEl.value);
+      const X=[],Y=[],Z=[];
+      for(let i=0;i<n;i++){
+        const peso = rand(pmin,pmax);
+        const altura = rand(hmin,hmax);
+        const imc = peso/(altura*altura);
+        // ruido leve para simular medición (±2%)
+        const ruido = rand(0.98,1.02);
+        X.push(peso); Y.push(altura); Z.push(imc*ruido);
+      }
+      DATA={X,Y,Z};
+      THETA=null; actualizarMetricas(null);
+      renderPlot(DATA, null);
+    }
+
+    // Ecuación normal: theta = (X^T X)^{-1} X^T z , con X=[peso, altura, 1]
+    function entrenar(){
+      const n = DATA.X.length; if(n===0){alert('Primero genera datos'); return;}
+      const X = new Array(n).fill(0).map((_,i)=>[DATA.X[i], DATA.Y[i], 1]);
+      const z = DATA.Z.slice();
+      // Construir XtX (3x3) y XtZ (3x1)
+      const XtX = [[0,0,0],[0,0,0],[0,0,0]]; const XtZ=[0,0,0];
+      for(let i=0;i<n;i++){
+        const xi=X[i];
+        XtX[0][0]+=xi[0]*xi[0]; XtX[0][1]+=xi[0]*xi[1]; XtX[0][2]+=xi[0]*1;
+        XtX[1][0]+=xi[1]*xi[0]; XtX[1][1]+=xi[1]*xi[1]; XtX[1][2]+=xi[1]*1;
+        XtX[2][0]+=1*xi[0];    XtX[2][1]+=1*xi[1];    XtX[2][2]+=1*1;
+        XtZ[0]+=xi[0]*z[i]; XtZ[1]+=xi[1]*z[i]; XtZ[2]+=1*z[i];
+      }
+      const XtX_inv = inv3(XtX);
+      if(!XtX_inv){ alert('Fallo invertiendo matriz'); return; }
+      const theta = mult3x1(XtX_inv, XtZ); // [a,b,c]
+      THETA = theta;
+      coefPeso.textContent = theta[0].toFixed(5);
+      coefAltura.textContent = theta[1].toFixed(5);
+      coefBias.textContent = theta[2].toFixed(5);
+
+      // Métricas sobre train
+      const preds = X.map(r=> r[0]*theta[0] + r[1]*theta[1] + theta[2]);
+      const {r2, mae} = metrics(z, preds);
+      actualizarMetricas({r2, mae});
+      renderPlot(DATA, THETA);
+    }
+
+    function predecir(){
+      if(!THETA){ alert('Entrena el modelo primero'); return; }
+      const w = parseFloat(pwEl.value), h=parseFloat(phEl.value);
+      if(!isFinite(w)||!isFinite(h)||h<=0){ alert('Ingresa peso/altura válidos'); return; }
+      const y = THETA[0]*w + THETA[1]*h + THETA[2];
+      predEl.textContent = y.toFixed(2);
+    }
+
+    // Métricas básicas
+    function metrics(y, yhat){
+      const n=y.length; let ssres=0, sstot=0, mae=0; const mean = y.reduce((a,b)=>a+b,0)/n;
+      for(let i=0;i<n;i++){ const e=y[i]-yhat[i]; ssres+=e*e; mae+=Math.abs(e); sstot+=(y[i]-mean)**2; }
+      const r2=1 - (ssres/sstot); return {r2, mae: mae/n};
+    }
+    function actualizarMetricas(m){
+      if(!m){ r2El.textContent='—'; maeEl.textContent='—'; return; }
+      r2El.textContent = m.r2.toFixed(4);
+      maeEl.textContent = m.mae.toFixed(3);
+    }
+
+    // Álgebra: inversa 3x3 y multiplicación 3x1
+    function inv3(M){
+      const [a,b,c]=M[0], [d,e,f]=M[1], [g,h,i]=M[2];
+      const A =   e*i - f*h;
+      const B = -(d*i - f*g);
+      const C =   d*h - e*g;
+      const D = -(b*i - c*h);
+      const E =   a*i - c*g;
+      const F = -(a*h - b*g);
+      const G =   b*f - c*e;
+      const H = -(a*f - c*d);
+      const I =   a*e - b*d;
+      const det = a*A + b*B + c*C;
+      if(Math.abs(det) < 1e-12) return null;
+      const invDet = 1/det;
+      return [[A*invDet, D*invDet, G*invDet],[B*invDet, E*invDet, H*invDet],[C*invDet, F*invDet, I*invDet]];
+    }
+    function mult3x1(M, v){ return [ M[0][0]*v[0]+M[0][1]*v[1]+M[0][2]*v[2], M[1][0]*v[0]+M[1][1]*v[1]+M[1][2]*v[2], M[2][0]*v[0]+M[2][1]*v[1]+M[2][2]*v[2] ]; }
+
+    // Gráfico 3D con Plotly: puntos + plano del modelo
+    function renderPlot(data, theta){
+      const x = data.X, y = data.Y, z = data.Z;
+      const scatter = {x, y, z, mode:'markers', type:'scatter3d', marker:{size:3}, name:'Datos'};
+      const traces=[scatter];
+      if(theta){
+        // Construimos una malla (peso, altura) y el plano z=a*peso+b*altura+c
+        const pmin = Math.min(...x), pmax=Math.max(...x);
+        const hmin = Math.min(...y), hmax=Math.max(...y);
+        const pgrid = linspace(pmin,pmax,20);
+        const hgrid = linspace(hmin,hmax,20);
+        const zgrid = [];
+        for(let hi=0; hi<hgrid.length; hi++){
+          const row=[]; for(let pi=0; pi<pgrid.length; pi++){ row.push(theta[0]*pgrid[pi] + theta[1]*hgrid[hi] + theta[2]); }
+          zgrid.push(row);
+        }
+        traces.push({x:pgrid, y:hgrid, z:zgrid, type:'surface', opacity:0.5, showscale:false, name:'Plano (modelo)'});
+      }
+      Plotly.newPlot('plot', traces, {scene:{xaxis:{title:'Peso (kg)'}, yaxis:{title:'Altura (m)'}, zaxis:{title:'IMC'}}, margin:{l:0,r:0,b:0,t:0}, paper_bgcolor:'rgba(0,0,0,0)', plot_bgcolor:'rgba(0,0,0,0)'});
+    }
+    const linspace=(a,b,n)=>{ const arr=[]; const step=(b-a)/(n-1); for(let i=0;i<n;i++) arr.push(a+i*step); return arr; };
+
+    // Eventos
+    btnGen.addEventListener('click', generarDatos);
+    btnTrain.addEventListener('click', entrenar);
+    btnPredict.addEventListener('click', predecir);
+
+    // Estado inicial: generar algunos datos para que el gráfico no esté vacío
+    generarDatos();
+  </script>
+</body>
+</html>
